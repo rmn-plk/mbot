@@ -1,15 +1,17 @@
 import { Bot, InlineKeyboard, InputFile, type Context } from "grammy";
 import { downloadTrack, resolve, type DownloadResult } from "./sc.js";
 import { downloadAudio, listPlaylist } from "./ytdl.js";
+import { downloadSpotifyTrack, resolveSpotify } from "./spotify.js";
 
 const SC_RE = /(?:https?:\/\/)?(?:www\.|m\.|on\.)?soundcloud\.com\/[\w\-./?=&%]+/i;
 const YT_RE =
   /(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?|shorts\/|live\/|playlist\?)|youtu\.be\/)[\w\-./?=&%]+/i;
+const SPOT_RE = /(?:https?:\/\/)?open\.spotify\.com\/[\w\-./?=&%]+/i;
 const SELECTION_RE = /^[\d\s,\-]+$/;
 const MAX_PLAYLIST_TRACKS = 30;
 const SELECTION_TTL_MS = 5 * 60 * 1000;
 const HELP_TEXT =
-  "Send me a SoundCloud or YouTube link — I will send back the audio as a file (up to ~50 MB, ~40 min).";
+  "Send me a SoundCloud, YouTube or Spotify link — I will send back the audio as a file (up to ~50 MB, ~40 min).";
 
 interface Pending {
   label: string;
@@ -32,12 +34,13 @@ export function registerHandlers(bot: Bot): void {
   bot.command("help", (ctx) => ctx.reply(HELP_TEXT));
   bot.hears(SC_RE, (ctx) => handleSoundCloud(ctx));
   bot.hears(YT_RE, (ctx) => handleYouTube(ctx));
+  bot.hears(SPOT_RE, (ctx) => handleSpotify(ctx));
   bot.callbackQuery(/^all:(-?\d+:-?\d+)$/, (ctx) => handleDownloadAll(ctx, ctx.match[1]));
   bot.hears(SELECTION_RE, (ctx) => handleSelectionReply(ctx));
   bot.on("message:text", (ctx) => {
     if (ctx.chat.type === "private") {
       console.log(`No link matched: ${ctx.msg.text.slice(0, 200)}`);
-      return ctx.reply("Send me a SoundCloud or YouTube link.");
+      return ctx.reply("Send me a SoundCloud, YouTube or Spotify link.");
     }
   });
   bot.catch((err) => {
@@ -142,6 +145,7 @@ async function offerSelection(
   label: string,
   titles: string[],
   fetchers: (() => Promise<DownloadResult>)[],
+  note?: string,
 ): Promise<void> {
   if (!ctx.chat || !ctx.from) return;
   const key = `${ctx.chat.id}:${ctx.from.id}`;
@@ -154,7 +158,7 @@ async function offerSelection(
     .join("\n");
   const keyboard = new InlineKeyboard().text(`⬇️ Download all (${fetchers.length})`, `all:${key}`);
   await ctx.reply(
-    `Playlist "${label}" — ${fetchers.length} tracks.\n${list}\n\n` +
+    `Playlist "${label}" — ${fetchers.length} tracks.${note ? ` ${note}` : ""}\n${list}\n\n` +
       `Reply with track numbers (e.g. 1 3 5-9), or tap the button to download all.`,
     { reply_markup: keyboard },
   );
@@ -181,7 +185,7 @@ async function handleSelectionReply(ctx: Context): Promise<void> {
   const pending = selections.get(key);
   if (!pending) {
     if (ctx.chat.type !== "private") return; // stay silent in groups
-    const hint = await ctx.reply("Send me a SoundCloud or YouTube link.");
+    const hint = await ctx.reply("Send me a SoundCloud, YouTube or Spotify link.");
     deleteLater(ctx, ctx.chat.id, hint.message_id);
     return;
   }
@@ -243,6 +247,33 @@ async function handleYouTube(ctx: Context): Promise<void> {
       );
     } else {
       const res = await downloadAudio(url);
+      await sendAudioSafe(ctx, chatId, res, null);
+      await ctx.api.deleteMessage(chatId, waitMsg.message_id).catch(() => {});
+    }
+  } catch (e) {
+    await editWait(ctx, waitMsg, `❌ ${reason(e)}`);
+    if (ctx.chat) deleteLater(ctx, chatId, waitMsg.message_id);
+  }
+}
+
+async function handleSpotify(ctx: Context): Promise<void> {
+  if (!ctx.chat || !ctx.match) return;
+  const chatId = ctx.chat.id;
+  const rawUrl = ctx.match[0];
+  const waitMsg = await ctx.reply("⏳ Downloading…");
+  try {
+    const entity = await resolveSpotify(rawUrl);
+    if (entity.kind === "playlist") {
+      await ctx.api.deleteMessage(chatId, waitMsg.message_id).catch(() => {});
+      await offerSelection(
+        ctx,
+        entity.title,
+        entity.tracks.map((t) => t.title),
+        entity.tracks.map((t) => () => downloadSpotifyTrack(t)),
+        entity.truncated ? "Only the first 30 tracks are available." : undefined,
+      );
+    } else {
+      const res = await downloadSpotifyTrack(entity.tracks[0]);
       await sendAudioSafe(ctx, chatId, res, null);
       await ctx.api.deleteMessage(chatId, waitMsg.message_id).catch(() => {});
     }

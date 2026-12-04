@@ -12,7 +12,9 @@ Guide for coding agents working in this repo.
 
 - `src/sc.ts` — SoundCloud client, pure `fetch` (no deps): `client_id` scrape → `resolve` → HLS fMP4 concat. Owns `TG_LIMIT` (49 MB) and `sanitize()`.
 - `src/ytdl.ts` — yt-dlp wrapper (spawn, no shell). Temp dir per download, cleaned in `finally`.
-- `src/bot.ts` — routing regexes, handlers, `sendAudioSafe`. English UI strings are literals here.
+- `src/spotify.ts` — Spotify metadata via the public embed page (`__NEXT_DATA__` JSON, unofficial format); audio reuses the YouTube chain via `ytsearch1:`. First 30 tracks max.
+- `test/` — `node --import tsx --test test/spotify.test.ts` (`npm test`); embed parsing is unit-tested, live services are not.
+- `src/bot.ts` — routing regexes (SC_RE, YT_RE, SPOT_RE), handlers, `sendAudioSafe`. English UI strings are literals here.
 - `src/main.ts` — entry: env check, `bot.init()`, long polling via `bot.start()` (not awaited).
 - `Dockerfile` — multi-stage; runtime installs `yt-dlp` via **pip**, not apt (apt's version breaks on YouTube changes).
 
