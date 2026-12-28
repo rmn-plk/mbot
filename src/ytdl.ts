@@ -22,8 +22,12 @@ async function run(dir: string, url: string): Promise<DownloadResult> {
     "-o", join(dir, "%(id)s.%(ext)s"),
     "--", url, // -- prevents option injection via URL
   ];
+  console.log(`yt-dlp: ${url}`);
   const { code, out, err } = await spawnYtDlp(args);
-  if (code !== 0) throw new Error(errorLine(out, err));
+  if (code !== 0) {
+    console.error(`yt-dlp failed (${code}): ${url}\n${(err || out).trim()}`);
+    throw new Error(errorLine(out, err));
+  }
   return collect(dir, out);
 }
 
@@ -36,8 +40,12 @@ export async function listPlaylist(
     "--flat-playlist", "--dump-json",
     "--", url,
   ];
+  console.log(`yt-dlp playlist: ${url}`);
   const { code, out, err } = await spawnYtDlp(args);
-  if (code !== 0) throw new Error(errorLine(out, err));
+  if (code !== 0) {
+    console.error(`yt-dlp failed (${code}): ${url}\n${(err || out).trim()}`);
+    throw new Error(errorLine(out, err));
+  }
   let title = "YouTube playlist";
   const entries: { url: string; title: string }[] = [];
   for (const line of out.split("\n").map((l) => l.trim())) {

@@ -45,3 +45,4 @@ Set `WHITELIST` in `.env` to a comma-separated list of Telegram user IDs (get yo
 
 - The Docker image installs yt-dlp via pip on purpose: apt's version is outdated and breaks on YouTube changes.
 - Files are not stored: SoundCloud audio is assembled in RAM; YouTube audio lives in a temp dir only for the duration of the download.
+- Download attempts are logged to stdout (`yt-dlp: <url>`); failures log the full yt-dlp output (`yt-dlp failed (<code>): <url>`) and a `… failed:` line with the reason — see `docker compose logs -f bot`. The `❌` reply in Telegram is truncated to 200 chars, so the log is the place to diagnose geo-blocks and extractor errors.

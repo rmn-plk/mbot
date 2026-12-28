@@ -224,6 +224,7 @@ async function handleSoundCloud(ctx: Context): Promise<void> {
       await ctx.api.deleteMessage(chatId, waitMsg.message_id).catch(() => {});
     }
   } catch (e) {
+    console.error(`SoundCloud failed: ${url}: ${reason(e)}`);
     await editWait(ctx, waitMsg, `❌ ${reason(e)}`);
     if (ctx.chat) deleteLater(ctx, chatId, waitMsg.message_id);
   }
@@ -251,6 +252,7 @@ async function handleYouTube(ctx: Context): Promise<void> {
       await ctx.api.deleteMessage(chatId, waitMsg.message_id).catch(() => {});
     }
   } catch (e) {
+    console.error(`YouTube failed: ${url}: ${reason(e)}`);
     await editWait(ctx, waitMsg, `❌ ${reason(e)}`);
     if (ctx.chat) deleteLater(ctx, chatId, waitMsg.message_id);
   }
@@ -278,6 +280,7 @@ async function handleSpotify(ctx: Context): Promise<void> {
       await ctx.api.deleteMessage(chatId, waitMsg.message_id).catch(() => {});
     }
   } catch (e) {
+    console.error(`Spotify failed: ${rawUrl}: ${reason(e)}`);
     await editWait(ctx, waitMsg, `❌ ${reason(e)}`);
     if (ctx.chat) deleteLater(ctx, chatId, waitMsg.message_id);
   }
