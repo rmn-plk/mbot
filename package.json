@@ -10,11 +10,11 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
-    "grammy": "^1.46.0"
+    "grammy": "^1.48.1"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
   }
 }
